@@ -1,0 +1,12 @@
+# 数据文件（不要提交到版本控制）
+data/
+*.json
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 日志文件
+*.log

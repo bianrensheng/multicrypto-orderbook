@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多交易所聚合订单簿 - MultiCrypto Orderbook</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background: #0a0e27;
+            color: #e0e0e0;
+            padding: 16px;
+            font-size: 12px;
+        }
+        
+        .container {
+            max-width: 2400px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            color: #00d4aa;
+            margin-bottom: 16px;
+            font-size: 20px;
+            font-weight: 600;
+        }
+        
+        .control-panel {
+            background: #1a1e3a;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid #2a2e4a;
+        }
+        
+        .control-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+        
+        label {
+            color: #9ca3b0;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+        
+        input, select, button {
+            padding: 6px 12px;
+            background: #2a2e4a;
+            border: 1px solid #3a3e5a;
+            border-radius: 4px;
+            color: #e0e0e0;
+            font-size: 12px;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #00d4aa;
+        }
+        
+        button {
+            background: #00d4aa;
+            color: #0a0e27;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        button:hover {
+            background: #00c49a;
+        }
+        
+        button:disabled {
+            background: #3a3e5a;
+            color: #6a6e8a;
+            cursor: not-allowed;
+        }
+        
+        .symbol-input {
+            width: 120px;
+        }
+        
+        .exchange-selector {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .exchange-checkbox {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            background: #2a2e4a;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .exchange-checkbox input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+        
+        .exchange-checkbox label {
+            cursor: pointer;
+            color: #e0e0e0;
+        }
+        
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef5350;
+            display: inline-block;
+            margin-right: 4px;
+        }
+        
+        .status-indicator.active {
+            background: #00d4aa;
+        }
+        
+        .orderbook-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .orderbook-panel {
+            background: #1a1e3a;
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #2a2e4a;
+        }
+        
+        .orderbook-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2a2e4a;
+        }
+        
+        .orderbook-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .orderbook-title.buy {
+            color: #26a69a;
+        }
+        
+        .orderbook-title.sell {
+            color: #ef5350;
+        }
+        
+        .orderbook-table {
+            width: 100%;
+            font-size: 11px;
+            border-collapse: collapse;
+        }
+        
+        .orderbook-table thead {
+            color: #9ca3b0;
+            font-size: 10px;
+            font-weight: 500;
+        }
+        
+        .orderbook-table th {
+            text-align: right;
+            padding: 4px 6px;
+            border-bottom: 1px solid #2a2e4a;
+        }
+        
+        .orderbook-table th:first-child {
+            text-align: left;
+        }
+        
+        .orderbook-table td {
+            text-align: right;
+            padding: 3px 6px;
+            font-family: 'Courier New', monospace;
+            position: relative;
+        }
+        
+        .orderbook-table td:first-child {
+            text-align: left;
+        }
+        
+        .orderbook-row {
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        
+        .orderbook-row:hover {
+            background: rgba(0, 212, 170, 0.1);
+        }
+        
+        .exchange-name {
+            color: #9ca3b0;
+            font-weight: 500;
+            font-size: 10px;
+        }
+        
+        .price {
+            color: #e0e0e0;
+            font-weight: 500;
+        }
+        
+        .price.buy {
+            color: #26a69a;
+        }
+        
+        .price.sell {
+            color: #ef5350;
+        }
+        
+        .quantity {
+            color: #9ca3b0;
+        }
+        
+        .depth-bar {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            height: 100%;
+            opacity: 0.15;
+            z-index: 0;
+        }
+        
+        .depth-bar.buy {
+            background: #26a69a;
+            right: 0;
+        }
+        
+        .depth-bar.sell {
+            background: #ef5350;
+            left: 0;
+        }
+        
+        .log {
+            background: #1a1e3a;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            border: 1px solid #2a2e4a;
+        }
+        
+        .log-entry {
+            margin-bottom: 2px;
+            color: #9ca3b0;
+        }
+        
+        .log-entry.success {
+            color: #00d4aa;
+        }
+        
+        .log-entry.error {
+            color: #ef5350;
+        }
+        
+        .spread-info {
+            text-align: center;
+            padding: 12px;
+            background: #1a1e3a;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            border: 1px solid #2a2e4a;
+        }
+        
+        .spread-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #00d4aa;
+        }
+        
+        .funding-rate-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: #1a1e3a;
+            border-radius: 8px;
+            border: 1px solid #2a2e4a;
+        }
+        
+        .funding-rate-item {
+            text-align: center;
+            padding: 8px;
+            background: #0f1422;
+            border-radius: 6px;
+        }
+        
+        .funding-rate-label {
+            font-size: 11px;
+            color: #9ca3b0;
+            margin-bottom: 4px;
+        }
+        
+        .funding-rate-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #00d4aa;
+        }
+        
+        .funding-rate-value.negative {
+            color: #ef5350;
+        }
+        
+        .funding-rate-time {
+            font-size: 10px;
+            color: #6b7280;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 多交易所聚合订单簿 - MultiCrypto</h1>
+        
+        <div class="control-panel">
+            <div class="control-row">
+                <label>市场类型：</label>
+                <select id="marketType">
+                    <option value="spot">现货</option>
+                    <option value="swap">合约</option>
+                </select>
+                
+                <label>币对搜索：</label>
+                <input type="text" id="symbolInput" class="symbol-input" placeholder="输入币种 (如: BTC)">
+                
+                <button id="searchBtn">搜索币对</button>
+                <button id="loadBtn">加载订单簿</button>
+            </div>
+            
+            <div class="control-row">
+                <label>选择交易所：</label>
+                <div class="exchange-selector" id="exchangeSelector">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+            
+            <div class="control-row">
+                <label>深度档位：</label>
+                <select id="depthLevel">
+                    <option value="20">20档</option>
+                    <option value="50">50档</option>
+                    <option value="100" selected>100档</option>
+                </select>
+                
+                <label>颜色方案：</label>
+                <select id="colorScheme">
+                    <option value="price" selected>同价位同色（美股风格）</option>
+                    <option value="exchange">不同交易所不同色</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="spread-info">
+            <div>价差 (Spread)</div>
+            <div class="spread-value" id="spreadValue">--</div>
+        </div>
+        
+        <div class="funding-rate-info" id="fundingRateInfo" style="display: none;">
+            <!-- 资金费率信息将动态插入 -->
+        </div>
+        
+        <div class="orderbook-container">
+            <div class="orderbook-panel">
+                <div class="orderbook-header">
+                    <div class="orderbook-title buy">买盘 (Bids)</div>
+                    <div id="bidsStats">0 档</div>
+                </div>
+                <table class="orderbook-table">
+                    <thead>
+                        <tr>
+                            <th>交易所</th>
+                            <th>价格</th>
+                            <th>数量</th>
+                            <th>金额</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bidsBody"></tbody>
+                </table>
+            </div>
+            
+            <div class="orderbook-panel">
+                <div class="orderbook-header">
+                    <div class="orderbook-title sell">卖盘 (Asks)</div>
+                    <div id="asksStats">0 档</div>
+                </div>
+                <table class="orderbook-table">
+                    <thead>
+                        <tr>
+                            <th>交易所</th>
+                            <th>价格</th>
+                            <th>数量</th>
+                            <th>金额</th>
+                        </tr>
+                    </thead>
+                    <tbody id="asksBody"></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div class="log" id="logContainer"></div>
+    </div>
+    
+    <script>
+        const API_BASE = 'http://localhost:8001/api';
+        
+        let exchanges = [];
+        let selectedExchanges = [];
+        let currentSymbols = {};
+        let orderbookData = [];
+        let refreshTimer = null;
+        
+        function addLog(message, type = 'info') {
+            const logContainer = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        function formatNumber(num, decimals = 8) {
+            if (num === null || num === undefined || isNaN(num)) return '0';
+            const parts = parseFloat(num).toFixed(decimals).split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return parts.join('.');
+        }
+        
+        async function loadExchanges() {
+            try {
+                const response = await fetch(`${API_BASE}/exchanges`);
+                exchanges = await response.json();
+                renderExchangeSelector();
+                addLog(`✅ 加载了 ${exchanges.length} 个交易所`, 'success');
+            } catch (error) {
+                addLog(`❌ 加载交易所列表失败: ${error.message}`, 'error');
+            }
+        }
+        
+        function renderExchangeSelector() {
+            const container = document.getElementById('exchangeSelector');
+            container.innerHTML = '';
+            
+            exchanges.forEach(exchange => {
+                const checkbox = document.createElement('div');
+                checkbox.className = 'exchange-checkbox';
+                checkbox.innerHTML = `
+                    <input type="checkbox" id="ex_${exchange.id}" value="${exchange.id}" 
+                           onchange="updateSelectedExchanges()">
+                    <label for="ex_${exchange.id}">${exchange.name}</label>
+                `;
+                container.appendChild(checkbox);
+            });
+        }
+        
+        function updateSelectedExchanges() {
+            const newSelected = Array.from(document.querySelectorAll('.exchange-checkbox input:checked'))
+                .map(cb => cb.value);
+            
+            // 检查选择是否发生变化
+            const changed = newSelected.length !== selectedExchanges.length || 
+                           !newSelected.every(ex => selectedExchanges.includes(ex));
+            
+            selectedExchanges = newSelected;
+            addLog(`已选择 ${selectedExchanges.length} 个交易所`);
+            
+            // 如果已经加载了订单簿数据，且选择发生变化，自动重新加载
+            if (changed && orderbookData.length > 0 && Object.keys(currentSymbols).length > 0) {
+                addLog('🔄 交易所选择已更改，自动刷新订单簿...');
+                loadOrderbook();
+            }
+        }
+        
+        async function searchSymbol() {
+            const baseSymbol = document.getElementById('symbolInput').value.trim().toUpperCase();
+            const marketType = document.getElementById('marketType').value;
+            
+            if (!baseSymbol) {
+                addLog('❌ 请输入币种名称', 'error');
+                return;
+            }
+            
+            try {
+                addLog(`🔍 搜索币对: ${baseSymbol} (${marketType})...`);
+                const response = await fetch(`${API_BASE}/search_symbol?base=${baseSymbol}&type=${marketType}`);
+                const data = await response.json();
+                
+                if (data.available_exchanges && data.available_exchanges.length > 0) {
+                    currentSymbols = {};
+                    data.available_exchanges.forEach(ex => {
+                        if (ex.symbols && ex.symbols.length > 0) {
+                            currentSymbols[ex.exchange_id] = ex.symbols[0].symbol;
+                        }
+                    });
+                    
+                    const exchangeNames = data.available_exchanges.map(e => e.exchange_name).join(', ');
+                    addLog(`✅ 找到 ${data.available_exchanges.length} 个交易所提供 ${baseSymbol}`, 'success');
+                    addLog(`可用交易所: ${exchangeNames}`);
+                    
+                    // 显示币对信息（特别是不同计价币的情况）
+                    data.available_exchanges.forEach(ex => {
+                        if (ex.symbols && ex.symbols.length > 0) {
+                            const symbol = ex.symbols[0].symbol;
+                            const quote = ex.symbols[0].market_info?.quote || '';
+                            addLog(`  ${ex.exchange_name}: ${symbol}${quote ? ` (${quote})` : ''}`, 'info');
+                        }
+                    });
+                } else {
+                    addLog(`❌ 未找到提供 ${baseSymbol} 的交易所`, 'error');
+                }
+            } catch (error) {
+                addLog(`❌ 搜索失败: ${error.message}`, 'error');
+            }
+        }
+        
+        async function loadOrderbook() {
+            const marketType = document.getElementById('marketType').value;
+            const limit = parseInt(document.getElementById('depthLevel').value);
+            
+            if (selectedExchanges.length === 0) {
+                addLog('❌ 请至少选择一个交易所', 'error');
+                return;
+            }
+            
+            if (Object.keys(currentSymbols).length === 0) {
+                addLog('❌ 请先搜索币对', 'error');
+                return;
+            }
+            
+            // 只加载已选择交易所的币对（保持一一对应关系）
+            const validExchanges = selectedExchanges.filter(ex => currentSymbols[ex]);
+            const symbolsToLoad = validExchanges.map(ex => currentSymbols[ex]);
+            
+            if (validExchanges.length === 0) {
+                addLog('❌ 选择的交易所中没有找到该币对', 'error');
+                return;
+            }
+            
+            try {
+                addLog(`📊 加载订单簿数据（${validExchanges.length} 个交易所）...`);
+                const exchangesParam = validExchanges.join(',');
+                const symbolsParam = symbolsToLoad.join(',');
+                
+                const response = await fetch(
+                    `${API_BASE}/orderbook?exchanges=${exchangesParam}&symbols=${symbolsParam}&type=${marketType}&limit=${limit}`
+                );
+                const data = await response.json();
+                
+                if (data.orderbooks && data.orderbooks.length > 0) {
+                    orderbookData = data.orderbooks;
+                    renderOrderbook();
+                    addLog(`✅ 加载了 ${data.orderbooks.length} 个订单簿`, 'success');
+                    
+                    // 启动自动刷新
+                    startAutoRefresh();
+                } else {
+                    addLog('❌ 未获取到订单簿数据', 'error');
+                }
+            } catch (error) {
+                addLog(`❌ 加载订单簿失败: ${error.message}`, 'error');
+            }
+        }
+        
+        // 价格精度计算（选择最高精度）
+        function calculatePricePrecision(prices) {
+            if (!prices || prices.length === 0) return 8;
+            
+            let maxDecimals = 0;
+            for (const price of prices) {
+                const priceStr = price.toString();
+                const dotIndex = priceStr.indexOf('.');
+                if (dotIndex !== -1) {
+                    const decimalPart = priceStr.substring(dotIndex + 1).replace(/0+$/, '');
+                    maxDecimals = Math.max(maxDecimals, decimalPart.length);
+                }
+            }
+            
+            // 至少2位，最多12位
+            return Math.max(2, Math.min(12, maxDecimals));
+        }
+        
+        // 根据 precision_amount 字符串计算所需小数位数
+        function calculateAmountPrecision(precisionStr) {
+            if (!precisionStr) return 4; // 默认4位
+            
+            // precision_amount 格式可能是 "0.01" 或 "0.00001"
+            const precision = parseFloat(precisionStr);
+            if (isNaN(precision) || precision <= 0) return 4;
+            
+            // 计算小数位数
+            const str = precision.toString();
+            const dotIndex = str.indexOf('.');
+            if (dotIndex === -1) {
+                // 整数精度，返回0
+                return 0;
+            }
+            
+            // 去掉末尾的0，计算有效小数位数
+            const decimalPart = str.substring(dotIndex + 1).replace(/0+$/, '');
+            return Math.max(0, Math.min(12, decimalPart.length));
+        }
+        
+        // 根据实际数量数据动态计算所需的小数位数（备用方案）
+        function calculateAmountPrecisionFromData(amounts) {
+            if (!amounts || amounts.length === 0) return 4;
+            
+            let maxDecimals = 0;
+            for (const amount of amounts) {
+                const amountStr = amount.toString();
+                const dotIndex = amountStr.indexOf('.');
+                if (dotIndex !== -1) {
+                    const decimalPart = amountStr.substring(dotIndex + 1).replace(/0+$/, '');
+                    maxDecimals = Math.max(maxDecimals, decimalPart.length);
+                }
+            }
+            
+            // 至少0位，最多12位
+            return Math.max(0, Math.min(12, maxDecimals));
+        }
+        
+        // 颜色方案：同价位同颜色（美股风格颜色）
+        const priceLevelColors = [
+            'rgba(255, 235, 59, 0.25)',   // 黄色
+            'rgba(129, 212, 250, 0.25)',  // 浅蓝色
+            'rgba(165, 214, 167, 0.25)',  // 浅绿色
+            'rgba(239, 154, 154, 0.25)',  // 浅红色
+            'rgba(186, 104, 200, 0.25)',  // 紫色
+            'rgba(255, 183, 77, 0.25)',   // 橙色
+            'rgba(144, 202, 249, 0.25)',  // 蓝色
+            'rgba(206, 147, 216, 0.25)',  // 粉紫色
+        ];
+        
+        // 交易所颜色映射
+        const exchangeColors = {
+            'Binance': 'rgba(240, 185, 11, 0.3)',
+            'Bybit': 'rgba(244, 143, 177, 0.3)',
+            'Gate.io': 'rgba(133, 193, 233, 0.3)',
+            'OKX': 'rgba(129, 199, 132, 0.3)',
+            'Hyperliquid': 'rgba(171, 71, 188, 0.3)',
+            'Bitget': 'rgba(255, 87, 34, 0.3)',
+            'KuCoin': 'rgba(33, 150, 243, 0.3)',
+        };
+        
+        function getColorByPrice(price, priceLevelMap, scheme) {
+            if (scheme === 'price') {
+                const levelIndex = priceLevelMap.get(price) || 0;
+                return priceLevelColors[levelIndex % priceLevelColors.length];
+            }
+            return null; // exchange 方案在渲染时处理
+        }
+        
+        function renderOrderbook() {
+            const bidsBody = document.getElementById('bidsBody');
+            const asksBody = document.getElementById('asksBody');
+            const colorScheme = document.getElementById('colorScheme').value;
+            
+            bidsBody.innerHTML = '';
+            asksBody.innerHTML = '';
+            
+            // 合并所有交易所的订单簿（多ECN模式：每个交易所单独一行）
+            let allBids = [];
+            let allAsks = [];
+            let allPrices = [];
+            
+            // 建立交易所到精度映射
+            const exchangeAmountPrecisionMap = new Map();
+            
+            orderbookData.forEach(ob => {
+                const exchangeName = getExchangeName(ob.exchange);
+                
+                // 从 market_info 获取数量精度
+                if (ob.market_info && ob.market_info.precision_amount) {
+                    const amountPrecision = calculateAmountPrecision(ob.market_info.precision_amount);
+                    exchangeAmountPrecisionMap.set(ob.exchange, amountPrecision);
+                }
+                
+                // 买盘
+                ob.bids.forEach(([price, amount]) => {
+                    allPrices.push(price);
+                    allBids.push({
+                        exchange: exchangeName,
+                        exchangeId: ob.exchange,
+                        price: price,
+                        amount: amount,
+                        total: price * amount
+                    });
+                });
+                
+                // 卖盘
+                ob.asks.forEach(([price, amount]) => {
+                    allPrices.push(price);
+                    allAsks.push({
+                        exchange: exchangeName,
+                        exchangeId: ob.exchange,
+                        price: price,
+                        amount: amount,
+                        total: price * amount
+                    });
+                });
+            });
+            
+            // 如果没有精度信息，根据实际数据动态计算
+            const allAmounts = [...allBids.map(b => b.amount), ...allAsks.map(a => a.amount)];
+            const defaultAmountPrecision = calculateAmountPrecisionFromData(allAmounts);
+            
+            // 计算价格精度（照顾精度更高的）
+            const pricePrecision = calculatePricePrecision(allPrices);
+            
+            // 构建价格层级映射（用于同价位同颜色方案）
+            const uniquePricesBids = [...new Set(allBids.map(b => b.price))].sort((a, b) => b - a);
+            const uniquePricesAsks = [...new Set(allAsks.map(a => a.price))].sort((a, b) => a - b);
+            const priceLevelMap = new Map();
+            [...uniquePricesBids, ...uniquePricesAsks].forEach((price, index) => {
+                priceLevelMap.set(price, index);
+            });
+            
+            // 排序
+            allBids.sort((a, b) => b.price - a.price);  // 买盘降序
+            allAsks.sort((a, b) => a.price - b.price);  // 卖盘升序
+            
+            // 计算最大数量（用于深度条）
+            let maxBidAmount = Math.max(...allBids.map(b => b.amount), 0);
+            let maxAskAmount = Math.max(...allAsks.map(a => a.amount), 0);
+            let maxAmount = Math.max(maxBidAmount, maxAskAmount);
+            
+            // 渲染买盘
+            allBids.forEach(bid => {
+                const row = document.createElement('tr');
+                row.className = 'orderbook-row';
+                
+                // 设置背景颜色
+                if (colorScheme === 'price') {
+                    const bgColor = getColorByPrice(bid.price, priceLevelMap, 'price');
+                    if (bgColor) {
+                        row.style.backgroundColor = bgColor;
+                    }
+                } else if (colorScheme === 'exchange') {
+                    const bgColor = exchangeColors[bid.exchange] || 'transparent';
+                    row.style.backgroundColor = bgColor;
+                }
+                
+                // 获取该交易所的数量精度
+                const amountPrecision = exchangeAmountPrecisionMap.get(bid.exchangeId) || defaultAmountPrecision;
+                
+                const barWidth = maxAmount > 0 ? (bid.amount / maxAmount) * 100 : 0;
+                row.innerHTML = `
+                    <td><span class="exchange-name">${bid.exchange}</span></td>
+                    <td><span class="price buy">${formatNumber(bid.price, pricePrecision)}</span></td>
+                    <td><span class="quantity">${formatNumber(bid.amount, amountPrecision)}</span></td>
+                    <td><span class="quantity">${formatNumber(bid.total, 2)}</span></td>
+                `;
+                
+                const bar = document.createElement('div');
+                bar.className = 'depth-bar buy';
+                bar.style.width = `${barWidth}%`;
+                row.style.position = 'relative';
+                row.appendChild(bar);
+                
+                bidsBody.appendChild(row);
+            });
+            
+            // 渲染卖盘
+            allAsks.forEach(ask => {
+                const row = document.createElement('tr');
+                row.className = 'orderbook-row';
+                
+                // 设置背景颜色
+                if (colorScheme === 'price') {
+                    const bgColor = getColorByPrice(ask.price, priceLevelMap, 'price');
+                    if (bgColor) {
+                        row.style.backgroundColor = bgColor;
+                    }
+                } else if (colorScheme === 'exchange') {
+                    const bgColor = exchangeColors[ask.exchange] || 'transparent';
+                    row.style.backgroundColor = bgColor;
+                }
+                
+                // 获取该交易所的数量精度
+                const amountPrecision = exchangeAmountPrecisionMap.get(ask.exchangeId) || defaultAmountPrecision;
+                
+                const barWidth = maxAmount > 0 ? (ask.amount / maxAmount) * 100 : 0;
+                row.innerHTML = `
+                    <td><span class="exchange-name">${ask.exchange}</span></td>
+                    <td><span class="price sell">${formatNumber(ask.price, pricePrecision)}</span></td>
+                    <td><span class="quantity">${formatNumber(ask.amount, amountPrecision)}</span></td>
+                    <td><span class="quantity">${formatNumber(ask.total, 2)}</span></td>
+                `;
+                
+                const bar = document.createElement('div');
+                bar.className = 'depth-bar sell';
+                bar.style.width = `${barWidth}%`;
+                row.style.position = 'relative';
+                row.appendChild(bar);
+                
+                asksBody.appendChild(row);
+            });
+            
+            // 更新统计
+            document.getElementById('bidsStats').textContent = `${allBids.length} 档`;
+            document.getElementById('asksStats').textContent = `${allAsks.length} 档`;
+            
+            // 计算价差
+            if (allBids.length > 0 && allAsks.length > 0) {
+                const bestBid = allBids[0].price;
+                const bestAsk = allAsks[0].price;
+                const spread = bestAsk - bestBid;
+                const spreadPercent = (spread / bestBid) * 100;
+                document.getElementById('spreadValue').textContent = 
+                    `${formatNumber(spread, pricePrecision)} (${formatNumber(spreadPercent, 4)}%)`;
+            }
+            
+            // 显示资金费率（仅合约）
+            renderFundingRates();
+        }
+        
+        // 渲染资金费率信息
+        function renderFundingRates() {
+            const fundingRateInfo = document.getElementById('fundingRateInfo');
+            if (!fundingRateInfo) return;
+            
+            const marketType = document.getElementById('marketType').value;
+            
+            // 只有合约才显示资金费率
+            if (marketType !== 'swap') {
+                fundingRateInfo.style.display = 'none';
+                return;
+            }
+            
+            // 收集所有有资金费率的订单簿
+            const fundingRates = [];
+            orderbookData.forEach(ob => {
+                if (ob.funding_rate) {
+                    const exchangeName = getExchangeName(ob.exchange);
+                    fundingRates.push({
+                        exchange: exchangeName,
+                        exchangeId: ob.exchange,
+                        ...ob.funding_rate
+                    });
+                }
+            });
+            
+            if (fundingRates.length === 0) {
+                fundingRateInfo.style.display = 'none';
+                return;
+            }
+            
+            // 显示资金费率信息
+            fundingRateInfo.style.display = 'grid';
+            fundingRateInfo.innerHTML = fundingRates.map(fr => {
+                const rate = fr.fundingRate || 0;
+                const ratePct = (rate * 100).toFixed(4);
+                const isNegative = rate < 0;
+                
+                // 格式化结算时间
+                let timeStr = '--';
+                if (fr.fundingDatetime) {
+                    const time = new Date(fr.fundingDatetime);
+                    timeStr = time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                } else if (fr.fundingTimestamp) {
+                    const time = new Date(fr.fundingTimestamp);
+                    timeStr = time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                }
+                
+                // 计算结算周期（从 interval 毫秒转换为小时）
+                let intervalStr = '';
+                if (fr.interval) {
+                    const hours = fr.interval / (1000 * 60 * 60);
+                    intervalStr = `每${hours}小时`;
+                }
+                
+                return `
+                    <div class="funding-rate-item">
+                        <div class="funding-rate-label">${fr.exchange}</div>
+                        <div class="funding-rate-value ${isNegative ? 'negative' : ''}">
+                            ${isNegative ? '' : '+'}${ratePct}%
+                        </div>
+                        <div class="funding-rate-time">
+                            ${intervalStr} ${intervalStr ? '· ' : ''}下次结算: ${timeStr}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function startAutoRefresh() {
+            if (refreshTimer) {
+                clearInterval(refreshTimer);
+            }
+            // 每5秒刷新一次（降低频率，减少API压力）
+            refreshTimer = setInterval(() => {
+                loadOrderbook();
+            }, 5000);
+        }
+        
+        function stopAutoRefresh() {
+            if (refreshTimer) {
+                clearInterval(refreshTimer);
+                refreshTimer = null;
+            }
+        }
+        
+        // 事件监听
+        document.getElementById('searchBtn').addEventListener('click', searchSymbol);
+        document.getElementById('loadBtn').addEventListener('click', loadOrderbook);
+        document.getElementById('colorScheme').addEventListener('change', () => {
+            if (orderbookData.length > 0) {
+                renderOrderbook();
+            }
+        });
+        
+        document.getElementById('symbolInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchSymbol();
+            }
+        });
+        
+        // 初始化
+        window.addEventListener('load', async () => {
+            addLog('🚀 多交易所聚合订单簿初始化...', 'success');
+            await initExchangeNames();
+            await loadExchanges();
+        });
+        
+        // 导出函数供HTML调用
+        window.updateSelectedExchanges = updateSelectedExchanges;
+        
+        // 交易所名称映射（从后端获取）
+        let EXCHANGE_NAME_MAP = {};
+        
+        async function initExchangeNames() {
+            try {
+                const response = await fetch(`${API_BASE}/exchanges`);
+                const exchanges = await response.json();
+                exchanges.forEach(ex => {
+                    EXCHANGE_NAME_MAP[ex.id] = ex.name;
+                });
+            } catch (error) {
+                // 使用默认映射
+                EXCHANGE_NAME_MAP = {
+                    'binance': 'Binance',
+                    'bybit': 'Bybit',
+                    'gate': 'Gate.io',
+                    'okx': 'OKX',
+                    'hyperliquid': 'Hyperliquid',
+                    'bitget': 'Bitget',
+                    'kucoin': 'KuCoin'
+                };
+            }
+        }
+        
+        function getExchangeName(exchangeId) {
+            return EXCHANGE_NAME_MAP[exchangeId] || exchangeId;
+        }
+    </script>
+</body>
+</html>
